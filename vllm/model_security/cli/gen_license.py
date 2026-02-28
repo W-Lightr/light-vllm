@@ -100,6 +100,10 @@ Examples:
         help="Path to vendor private key for signing"
     )
     parser.add_argument(
+        "--vendor-secret", default=None,
+        help="Vendor secret for DEK encryption (hex string or file path starting with @)"
+    )
+    parser.add_argument(
         "--customer", "-c", default=None,
         help="Customer/organization name"
     )
@@ -170,6 +174,25 @@ Examples:
         parser.print_help()
         sys.exit(1)
 
+    # Load or generate vendor_secret
+    if args.vendor_secret:
+        if args.vendor_secret.startswith('@'):
+            # Load from file
+            with open(args.vendor_secret[1:], 'rb') as f:
+                vendor_secret = f.read()
+        else:
+            # Hex string
+            vendor_secret = bytes.fromhex(args.vendor_secret)
+    else:
+        # Generate a random vendor_secret and save it
+        import os
+        vendor_secret = os.urandom(32)
+        secret_path = "vendor_secret.bin"
+        with open(secret_path, 'wb') as f:
+            f.write(vendor_secret)
+        print(f"Generated new vendor_secret and saved to: {secret_path}")
+        print(f"KEEP THIS FILE SECURE! It's required to decrypt models at runtime.")
+
     # Load .model_key from encrypted model directory
     model_key_path = os.path.join(args.model_dir, ".model_key")
     if not os.path.isfile(model_key_path):
@@ -215,6 +238,7 @@ Examples:
         customer=args.customer,
         model_key_id=key_id,
         dek=dek,
+        vendor_secret=vendor_secret,
         fingerprint_policy=policy,
         allowed_fingerprints=fingerprints,
         expire_at=args.expire,
@@ -227,6 +251,12 @@ Examples:
     print(f"\nDistribute this license file along with:")
     print(f"  - Encrypted model directory: {args.model_dir}")
     print(f"  - Vendor public key: {args.public_key}")
+    print(f"\nTo load the encrypted model, provide the vendor_secret via environment variable:")
+    print(f"  export VLLM_VENDOR_SECRET={vendor_secret.hex()}")
+    print(f"  vllm serve {args.model_dir}")
+    print(f"\nOR via model-loader-extra-config:")
+    print(f'  --model-loader-extra-config \'{{"vendor_secret": "{vendor_secret.hex()}"}}\'')
+    print(f"\nWARNING: Keep vendor_secret as secure as vendor_private.pem!")
 
 
 if __name__ == "__main__":
