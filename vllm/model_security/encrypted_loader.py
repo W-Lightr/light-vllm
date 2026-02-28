@@ -201,14 +201,20 @@ class EncryptedModelLoader(BaseModelLoader):
                 "vendor_public.pem in the model directory."
             )
 
-        logger.info("Validating license: %s", license_path)
+        logger.warning("=" * 80)
+        logger.warning("🔐 MODEL SECURITY: Validating license: %s", license_path)
+        logger.warning("=" * 80)
         validator = LicenseValidator(vendor_pubkey_path)
         license_info = validator.load_license(license_path)
         validator.validate(license_info)
         dek = validator.extract_dek_from_model_dir(
             license_info, model_path, self.vendor_secret
         )
-        logger.info("License valid. Initializing decryptor.")
+        logger.warning("=" * 80)
+        logger.warning("✅ LICENSE VALID - Model authorized for use")
+        logger.warning("   License ID: %s", license_info.get('license_id', 'N/A'))
+        logger.warning("   Expires: %s", license_info.get('expires_at', 'N/A'))
+        logger.warning("=" * 80)
 
         self._decryptor = ModelDecryptor(dek)
         return self._decryptor
