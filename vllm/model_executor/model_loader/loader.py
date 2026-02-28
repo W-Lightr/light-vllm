@@ -1539,6 +1539,17 @@ def get_model_loader(load_config: LoadConfig) -> BaseModelLoader:
     if load_config.load_format == LoadFormat.RUNAI_STREAMER_SHARDED:
         return ShardedStateLoader(load_config, runai_model_streamer=True)
 
+    # Explicit encrypted format
+    if load_config.load_format == LoadFormat.ENCRYPTED:
+        try:
+            from vllm.model_security.encrypted_loader import EncryptedModelLoader
+            return EncryptedModelLoader(load_config)
+        except ImportError as exc:
+            raise RuntimeError(
+                f"Encrypted model loader requested but a required dependency "
+                f"is missing: {exc}. Install it with: pip install cryptography"
+            ) from exc
+
     # Auto-detect encrypted models (non-invasive: only activates when .enc files found).
     # Lazy import avoids mandatory dependency on cryptography lib for non-encrypted use.
     # We do a two-phase import so that:
